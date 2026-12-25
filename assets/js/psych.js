@@ -58,13 +58,13 @@
   function attribution(q) {
     var out = [];
     if (q.distortions.some(function (d) { return d.id === 'personalize' || d.id === 'labeling'; })) {
-      out.push('你现在的归因偏「内在 + 稳定 + 全局」（都是我的问题、我一直这样、什么都做不好），这是最容易让人放弃的组合。试着换成「具体 + 可变」：这一次、这件事、这个方法没奏效。');
+      out.push({ id: 'personalize', text: '把「都是我的问题、我一直这样」换成「具体 + 可变」：这一次、这件事、这个方法没奏效。归因方式变了，行动的余地才会出现。' });
     }
     if (q.distortions.some(function (d) { return d.id === 'overgeneralize' || d.id === 'fortune_telling'; })) {
-      out.push('「总是/永远/一定」这类词会把一次经历变成一条定律。把它换成有次数、有范围的描述，你会发现例外其实不少。');
+      out.push({ id: 'overgeneralize', text: '把「一直这样」换成有次数、有范围的描述，你会发现自己其实记得不少例外——那些例外里通常就藏着解法。' });
     }
-    if (q.type === 'thirdparty') {
-      out.push('你正在用「他的行为」解释「你的价值」，这两件事其实没有必然关系。一个人的回应方式，更多反映他的状态与能力，而不是你值不值得。');
+    if (q.type === 'thirdparty' || q.mindreading) {
+      out.push({ id: 'thirdparty', text: '还有一件事值得分开看：你在用「他的行为」解释「你的价值」，这两者没有必然关系。一个人的回应方式，更多反映他此刻的状态与能力，而不是你值不值得被爱。' });
     }
     return out;
   }

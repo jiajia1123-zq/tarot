@@ -5,7 +5,7 @@
    ========================================================== */
 (function () {
   'use strict';
-  var E = window.TarotEngine, RD = window.TarotRead, P = window.Psych;
+  var E = window.TarotEngine, RD = window.TarotRead, P = window.Psych, V = window.Voice, CB = window.Combos;
 
   function kw(q, n) { return (q.keywords || []).slice(0, n || 2).join('、'); }
   function field(card, q) {
@@ -32,24 +32,31 @@
   }
 
   /* ---------- 单张牌：织进叙事（不是报菜名） ---------- */
+  var weaveN = 0;
   function weave(entry, q, roleHint) {
     var c = entry.card, d = c.data, pos = entry.pos;
     var topic = kw(q, 1) || '你问的这件事';
     var core = entry.reversed ? d.rev : d.up;
     var dom = q.domain && d[q.domain] ? d[q.domain] : null;
     var parts = [];
-    parts.push('在「' + pos.name + '」这一位上是 ' + c.zh + '（' + orient(entry) + '）');
+    weaveN++;
+    parts.push(V.lead(pos.name, c.zh, orient(entry), (q.seedBase || 0) + weaveN * 13).replace(/[：:]$/, ''));
     parts.push(dom ? dom : core);
-    if (c.num) parts.push('它处在「' + c.num.stage + '」阶段：' + c.num.logic);
+    if (c.num) parts.push('它处在「' + c.num.stage + '」阶段：' + V.soft(c.num.logic));
     if (c.arcana === 'major') parts.push('这是一张大阿卡纳，说明它不是琐事，而是你这一段人生的课题：' + (d.core || ''));
     if (c.role) {
       var r = window.COURT_ROLES[c.role];
-      parts.push('宫廷牌读作一种角色或状态（' + r.zh + '·' + r.stage + '）：' + (d.person || r.person));
+      parts.push('宫廷牌读作一种角色或状态（' + r.zh + '·' + r.stage + '），可能是：' + (d.person || r.person));
     }
     if (entry.reversed) parts.push(RD.revLens(pos.id));
-    var s = parts.join('。').replace(/。。/g, '。');
+    var s = parts.map(function (p) { return String(p || '').replace(/[。.；;，,]+$/, ''); }).filter(Boolean).join('。');
     if (roleHint) s += '。' + roleHint;
-    return s + '。放到你说的「' + topic + '」上，它指的不是一个结果，而是你现在所在的位置。';
+    /* 「放到你说的…上」只在一轮里说一次，避免重复 */
+    if (!weave.__tail) {
+      weave.__tail = 1;
+      s += '。放到你说的「' + topic + '」上，它指的不是一个结果，而是你此刻所处的位置。';
+    }
+    return V.clean(s);
   }
 
   /* ---------- 完整回答 ---------- */
@@ -69,15 +76,19 @@
       };
     }
 
+    /* 语气与随机种子：同一问题+同一组牌 → 输出稳定；不同问题 → 措辞不同 */
+    var seed = V.hash(q.raw + '|' + cards.map(function (e) { return e.card.key + (e.reversed ? 'r' : 'u'); }).join(','));
+    var tone = V.tone(q, reading.analysis);
+
     /* 1) 我听到的是 */
-    var s1 = P.empathy(q).join('');
+    var s1 = V.opener(q, tone, seed) + '\n\n' + P.empathy(q).join('');
     var nrm = P.normalize(q);
     if (nrm.length) s1 += '\n\n' + nrm[0];
     S.push({ k: 'heard', title: '我听到的是', text: s1 });
 
     /* 2) 你问的其实是 */
-    var s2 = '你问的是「' + q.raw + '」。';
-    s2 += '\n\n而在这些问题下面，你真正想要的是：' + q.asks.join('；') + '。';
+    var s2 = V.echo(q, seed);
+    s2 += '\n\n' + V.askLine(q, seed);
     if (q.reframe) {
       s2 += '\n\n不过这个问题本身有个坑：' + q.reframe.why + '\n更有用的问法是：「' + q.reframe.good + '」下面的回答就按这个方向来。';
     }
@@ -85,26 +96,32 @@
     if (bd) s2 += '\n\n' + bd;
     S.push({ k: 'real', title: '你问的其实是', text: s2 });
 
-    /* 3) 牌面在说这件事 */
-    var order = ['present', 'hidden', 'other', 'past', 'block', 'outcome', 'action'];
-    var s3 = [];
-    order.forEach(function (role) {
-      (byRole[role] || []).forEach(function (e) {
-        if (role === 'block' || role === 'outcome' || role === 'action') return; // 后面单独说
-        s3.push(weave(e, q));
-      });
+    /* 3) 牌面串成一条故事线（不是逐张翻译） */
+    var storyCards = cards.filter(function (e) {
+      var r = e.pos.role || 'present';
+      return r !== 'block' && r !== 'outcome' && r !== 'action';
     });
-    if (!s3.length) s3.push(weave(cards[0], q));
-    S.push({ k: 'cards', title: '牌面怎么看这件事', text: s3.join('\n\n') });
+    if (!storyCards.length) storyCards = cards.slice(0, 2);
+    S.push({ k: 'cards', title: '牌面怎么看这件事', text: V.storyline(storyCards, seed) });
+
+    /* 3b) 牌与牌之间的合读（经典组合 / 数字重复 / 花色集中 / 宫廷组合 / 位置对） */
+    var combos = CB.detect(cards).slice(0, 4);
+    if (combos.length) {
+      S.push({ k: 'combos', title: '牌与牌之间', text: combos.map(function (c) { return '【' + c.tag + '】' + c.text; }).join('\n\n') });
+    }
 
     /* 4) 真正卡住你的 */
+    weave.__tail = false; weaveN = 0;
+    q.seedBase = seed;
     var blk = first('block');
     var s4 = '';
     if (blk) s4 += weave(blk, q) + '\n\n';
     var rf = P.reframe(q);
-    if (rf.length) s4 += rf.map(function (r) { return r.text; }).join('\n\n') + '\n\n';
-    var att = P.attribution(q);
-    if (att.length) s4 += att.join('\n\n') + '\n\n';
+    var usedIds = {};
+    if (rf.length) { rf.forEach(function (r) { usedIds[r.id] = 1; }); s4 += rf.map(function (r) { return r.text; }).join('\n\n') + '\n\n'; }
+    /* 归因重构与认知重构不重复说同一个扭曲 */
+    var att = P.attribution(q).filter(function (a) { return !a.id || !usedIds[a.id]; });
+    if (att.length) s4 += att.map(function (a) { return a.text || a; }).join('\n\n') + '\n\n';
     (q.needs || []).forEach(function (n) { s4 += '从需求上看，你缺的是' + n.zh + '：' + n.lack + '\n\n'; });
     (q.decision || []).forEach(function (d) { s4 += '这里还有一个' + d.zh + '在作怪：' + d.move + '\n\n'; });
     if (!s4) s4 = '这次牌面没有明显的卡点，说明阻碍不在外部条件，而在「什么时候开始」。';
@@ -122,7 +139,7 @@
     /* 6) 接下来 */
     var fut = first('outcome');
     var s6 = '';
-    if (fut) s6 += weave(fut, q, '注意，这一位读的是「趋势」，不是定论');
+    if (fut) s6 += V.hedge(seed + 4) + '，' + weave(fut, q, '注意，这一位读的是「趋势」，不是定论');
     s6 += (s6 ? '\n\n' : '') + '时间上：' + reading.analysis.timing.text;
     s6 += '\n\n如果这个走向不是你想要的，可以改的地方在两个位置：「' + ((first('block') || {}).pos || {}).name + '」与「' + ((first('action') || {}).pos || {}).name + '」——它们都在你这一侧。';
     S.push({ k: 'future', title: '接下来会怎么发展', text: s6 });
@@ -138,8 +155,13 @@
     S.push({ k: 'todo', title: '这周你可以做的', text: '', list: uniq.slice(0, 5) });
 
     /* 8) 最后 */
-    var last = '牌面只是把你已经知道的东西摆到桌面上，让你不得不看它一眼。';
-    last += '\n\n真正做决定的是你，而且你已经比提问之前多知道一点了。';
+    var last = V.closer(q, tone, seed);
+    last += '\n\n' + V.pick([
+      '牌面只是把你已经知道的东西摆到桌面上，让你不得不看它一眼。',
+      '这些牌没有说出任何你完全不知道的事，它们只是把顺序排了出来。',
+      '牌不决定结果，它只说明你现在站在哪个位置。',
+      '同一组牌，一个月后再看会不一样——因为你会不一样。'
+    ], seed + 17);
     if (q.type === 'thirdparty') last += '\n\n关于' + (q.persons[0] || '对方') + '的部分，我只能说到这里——那一部分属于他，不属于牌。';
     S.push({ k: 'last', title: '最后', text: last });
 
@@ -155,6 +177,9 @@
       sections: S,
       cards: details,
       analysis: reading.analysis,
+      combos: combos || [],
+      tone: tone.zh,
+      seed: seed,
       followups: suggest(q, byRole),
       boundary: reading.whole.boundary
     };
@@ -214,7 +239,7 @@
     if (!focus.length) focus = [cards[0]];
 
     var S = [];
-    var lead = '你接着问：「' + text + '」。';
+    var lead = V.pick(['你接着问：「' + text + '」。', '追问的是「' + text + '」。', '这句「' + text + '」，其实是上一个问题的另一面。', '你想再往里挖一层：「' + text + '」。'], V.hash(text));
     if (q2.emotions.length) lead += '\n\n这句话里的' + q2.emotions[0].zh + '比上一句更明显了。';
     if (q2.type === 'thirdparty') lead += '\n\n' + P.boundary(q2);
     S.push({ k: 'heard', title: '关于你这个追问', text: lead });
