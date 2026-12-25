@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#0b0a14" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b0a14'/%3E%3Ccircle cx='50' cy='50' r='26' fill='none' stroke='%23d9b877' stroke-width='4'/%3E%3Cpath d='M50 28 L58 50 L50 72 L42 50 Z' fill='%23d9b877'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="assets/css/tarot.css" />
+<link rel="stylesheet" href="assets/css/chat.css" />
 </head>
 <body>
 <div class="stars" aria-hidden="true"></div>
@@ -19,87 +20,33 @@
     <span class="brand__t">塔罗馆<em>TAROT HALL · 78 CARDS</em></span>
   </a>
   <nav class="nav" id="nav">
-    <a href="#/read" data-nav="read" class="on">占卜厅</a>
-    <a href="#/cards" data-nav="cards">牌义图鉴</a>
-    <a href="#/spreads" data-nav="spreads">牌阵详解</a>
-    <a href="#/learn" data-nav="learn">体系学习</a>
+    <a href="#/read" data-nav="read" class="on">占卜</a>
+    <a href="#/daily" data-nav="daily">每日一牌</a>
     <a href="#/journal" data-nav="journal">复盘日志</a>
-    <a href="#/ethics" data-nav="ethics">伦理与边界</a>
+    <a href="#/ethics" data-nav="ethics">边界与说明</a>
   </nav>
 </header>
 
 <main>
 <!-- ============ 占卜厅 ============ -->
 <section class="view on" id="view-read">
-
-  <div class="stage" id="stage-setup">
-    <p class="kick">STEP 1 · 先把问题问清楚</p>
-    <h1 class="h1">你想问的是什么？</h1>
-    <p class="lead">好问题比好牌更重要。把「他会不会回来」换成「我可以为这段关系做什么」；把「我能不能考上」换成「我该怎么安排接下来的三个月」。<b>牌面回答的是趋势与你的状态，不是判决书。</b></p>
-    <textarea id="qInput" class="qin" rows="3" maxlength="160" placeholder="例如：接下来三个月，我该怎么推进这段关系 / 这份 offer 该不该接 / 我最近为什么一直提不起劲"></textarea>
-    <p class="qhint" id="qHint"></p>
-
-    <div class="row">
-      <div class="fld">
-        <label for="domainSel">问题领域</label>
-        <select id="domainSel"></select>
-        <p class="fnote" id="domainNote"></p>
+  <div class="chatwrap">
+    <div class="chat" id="chat"></div>
+    <div class="composer" id="composer">
+      <div class="composer__in">
+        <textarea id="ask" rows="2" maxlength="300" placeholder="说说你想问的事…"></textarea>
+        <button class="btn btn--pri" id="sendBtn" type="button">开始占卜</button>
       </div>
-      <div class="fld">
-        <label for="spreadSel">牌阵</label>
-        <select id="spreadSel"></select>
-        <p class="fnote" id="spreadNote"></p>
-      </div>
-      <div class="fld">
-        <label for="revSel">逆位比例</label>
-        <select id="revSel">
-          <option value="0">不用逆位（0%）</option>
-          <option value="0.35" selected>常规（约 35%）</option>
-          <option value="0.5">对半（50%）</option>
+      <div class="composer__opt">
+        <label for="revPick">逆位</label>
+        <select id="revPick">
+          <option value="0">不用逆位</option>
+          <option value="0.35" selected>常规 35%</option>
+          <option value="0.5">对半 50%</option>
         </select>
-        <p class="fnote">逆位不是坏牌：它指受阻、内化、延迟、过度或投射。</p>
+        <span class="composer__note">你的问题与记录只存在这台设备的浏览器里，不会上传。</span>
       </div>
     </div>
-
-    <div class="poslist" id="posList"></div>
-
-    <div class="acts">
-      <button class="btn btn--pri btn--lg" id="btnShuffle">洗牌并摊开牌 ✶</button>
-      <button class="btn" id="btnQuick">随便给我一个三张牌</button>
-    </div>
-  </div>
-
-  <div class="stage" id="stage-draw" hidden>
-    <p class="kick">STEP 2 · 抽牌</p>
-    <h2 class="h2" id="drawTitle">从牌堆里选出 <span id="drawNeed">3</span> 张</h2>
-    <p class="lead" id="drawHint">心里想着你的问题，依次点选。牌面为本站绘制的象征式图案，不是任何商业牌阵的原图——如果你手上有实体牌，可以对照着看。</p>
-    <div class="fan" id="fan"></div>
-    <div class="picked" id="picked"></div>
-    <div class="acts">
-      <button class="btn btn--pri" id="btnReveal" disabled>翻开已选的牌</button>
-      <button class="btn" id="btnReshuffle">重新洗牌</button>
-      <button class="btn btn--quiet" id="btnBackSetup">← 回去改问题</button>
-    </div>
-  </div>
-
-  <div class="stage wide" id="stage-result" hidden>
-    <div class="rhead">
-      <div>
-        <p class="kick">STEP 3 · 解读</p>
-        <h2 class="h2" id="rTitle">—</h2>
-        <p class="rq" id="rQuestion"></p>
-      </div>
-      <div class="racts">
-        <button class="btn" id="btnSave">存入复盘日志</button>
-        <button class="btn" id="btnCopy">复制解读</button>
-        <button class="btn btn--pri" id="btnAgain">再占一次</button>
-      </div>
-    </div>
-    <div class="summary" id="rSummary"></div>
-    <div class="cards" id="rCards"></div>
-    <div class="whole" id="rWhole"></div>
-    <div class="advice" id="rAdvice"></div>
-    <div class="boundary" id="rBoundary"></div>
   </div>
 </section>
 
@@ -152,6 +99,7 @@
 <footer class="foot">
   <p>塔罗馆 · 纯静态站点，无第三方脚本与统计 · 所有记录只存在你的浏览器本机</p>
   <p class="foot__n">本站提供的是自我梳理与反思工具，不构成医疗、法律、财务或心理方面的专业意见。</p>
+  <p class="foot__pro">占卜师参考：<a href="#/cards">牌义图鉴</a> · <a href="#/spreads">牌阵详解</a> · <a href="#/learn">体系学习</a></p>
 </footer>
 
 <div class="modal" id="modal" aria-hidden="true">
@@ -169,6 +117,10 @@
 <script src="assets/js/engine.js"></script>
 <script src="assets/js/cardart.js"></script>
 <script src="assets/js/read.js"></script>
+<script src="assets/js/question.js"></script>
+<script src="assets/js/psych.js"></script>
+<script src="assets/js/compose.js"></script>
 <script src="assets/js/app.js"></script>
+<script src="assets/js/chat.js"></script>
 </body>
 </html>

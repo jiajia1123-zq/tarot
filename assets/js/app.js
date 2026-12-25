@@ -22,10 +22,13 @@
   var VIEWS = ['read', 'cards', 'spreads', 'learn', 'journal', 'ethics'];
   function route() {
     var h = (location.hash || '#/read').replace('#/', '');
+    var daily = (h === 'daily');
+    if (daily) h = 'read';
     if (VIEWS.indexOf(h) < 0) h = 'read';
     VIEWS.forEach(function (v) { var el = $('#view-' + v); if (el) el.classList.toggle('on', v === h); });
-    $$('#nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.nav === h); });
+    $$('#nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.nav === (daily ? 'daily' : h)); });
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    if (h === 'read' && window.TarotChat) window.TarotChat.mount(daily);
     if (h === 'cards') renderCards();
     if (h === 'spreads') renderSpreads();
     if (h === 'learn') renderLearn();
@@ -75,6 +78,7 @@
 
   function initSetup() {
     var ds = $('#domainSel');
+    if (!ds) return; /* 占卜厅已改为对话式（chat.js） */
     ds.innerHTML = '<option value="">不指定领域（通用读法）</option>' + window.DOMAINS.map(function (d) {
       return '<option value="' + d.id + '">' + esc(d.zh) + '</option>';
     }).join('');

@@ -249,5 +249,5 @@
     return { result: result, analysis: analysis, positions: positions, whole: readWhole(result, analysis, field), domain: domain || null };
   }
 
-  window.TarotRead = { interpret: interpret, readPosition: readPosition, readWhole: readWhole, revLens: revLens, elementTopic: elementTopic };
+  window.TarotRead = { interpret: interpret, readPosition: readPosition, readWhole: readWhole, revLens: revLens, elementTopic: elementTopic, adviceFor: adviceFor };
 })();
